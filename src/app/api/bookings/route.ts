@@ -19,13 +19,13 @@ export async function POST(req: Request) {
   if (!/^\+?[0-9 ]{9,15}$/.test(phone)) return Response.json({ error: "Please enter a valid phone number" }, { status: 400 });
 
   // Never trust the client: re-check that the slot is a valid, free start time.
-  const free = freeStartTimes(date, service.duration, takenBlocks(barber.id, date));
+  const free = freeStartTimes(date, service.duration, await takenBlocks(barber.id, date));
   if (!free.includes(time)) {
     return Response.json({ error: "Sorry, that time is no longer available" }, { status: 409 });
   }
 
   try {
-    const id = createBooking({
+    const id = await createBooking({
       barber_id: barber.id,
       service_id: service.id,
       date,

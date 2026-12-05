@@ -11,6 +11,6 @@ export async function GET(req: NextRequest) {
   const date = p.get("date") ?? "";
   if (!barber || !service) return Response.json({ error: "Unknown barber or service" }, { status: 400 });
 
-  const times = freeStartTimes(date, service.duration, takenBlocks(barber.id, date));
+  const times = freeStartTimes(date, service.duration, await takenBlocks(barber.id, date));
   return Response.json({ times });
 }

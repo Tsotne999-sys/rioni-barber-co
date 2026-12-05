@@ -3,7 +3,7 @@
 A full-stack barbershop website for a (fictional) shop in Kutaisi, Georgia.
 Customers pick a service, a barber and a free time slot; staff manage bookings in an admin panel.
 
-**Stack:** Next.js 16 (App Router) · React 19 · TypeScript · Tailwind CSS 4 · SQLite (Node's built-in `node:sqlite`)
+**Stack:** Next.js 16 (App Router) · React 19 · TypeScript · Tailwind CSS 4 · PostgreSQL (Neon) · deployed on Vercel
 
 ## Features
 - Landing page: services and prices, team, opening hours, contact
@@ -14,14 +14,16 @@ Customers pick a service, a barber and a free time slot; staff manage bookings i
 - Admin panel (`/admin`): upcoming bookings, filter by barber, cancel
 
 ## Run locally
-Requires Node.js 22.13+ (for `node:sqlite`).
+Requires Node.js 20+ and a Postgres database (tables are created automatically on first request).
 
 ```bash
 npm install
-cp .env.example .env.local   # set ADMIN_PASSWORD
+cp .env.example .env.local   # set DATABASE_URL and ADMIN_PASSWORD
 npm run dev
 ```
-Open http://localhost:3000. Admin: http://localhost:3000/admin (default password `admin123`).
+Or, if the project is linked to Vercel: `vercel env pull .env.local`.
+
+Open http://localhost:3000. Admin: http://localhost:3000/admin.
 
 ## API
 | Method | Route | Description |
@@ -35,7 +37,7 @@ Open http://localhost:3000. Admin: http://localhost:3000/admin (default password
 ```
 src/lib/data.ts     shop info, services, barbers
 src/lib/slots.ts    time-slot logic (pure functions)
-src/lib/db.ts       SQLite schema and queries
+src/lib/db.ts       Postgres schema and queries
 src/app/api/...     route handlers
 src/components/     BookingWizard, AdminPanel
 ```
@@ -43,5 +45,4 @@ src/components/     BookingWizard, AdminPanel
 ## Ideas for next steps
 - SMS or email confirmation (Twilio, Resend)
 - Proper auth for staff (Auth.js)
-- Postgres (Supabase or Neon) and deploying to Vercel
 - Georgian language version

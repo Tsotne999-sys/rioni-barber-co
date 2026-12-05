@@ -1,43 +1,53 @@
-import { DatabaseSync } from "node:sqlite";
-import path from "node:path";
+import postgres from "postgres";
 import { blocksFor } from "./slots";
 
-// Node's built-in SQLite: no extra install, data lives in ./data.db.
-// Reuse one connection across hot reloads in dev.
-const g = globalThis as unknown as { __db?: DatabaseSync };
+// Postgres connection (Neon on Vercel). DATABASE_URL comes from env vars.
+// Reuse one client across hot reloads in dev.
+const g = globalThis as unknown as { __sql?: postgres.Sql; __schema?: Promise<void> };
 
-function open() {
-  const db = new DatabaseSync(path.join(process.cwd(), "data.db"), { timeout: 5000 });
-  db.exec(`
-    PRAGMA journal_mode = WAL;
-    PRAGMA foreign_keys = ON;
-    CREATE TABLE IF NOT EXISTS bookings (
-      id          INTEGER PRIMARY KEY AUTOINCREMENT,
-      barber_id   TEXT NOT NULL,
-      service_id  TEXT NOT NULL,
-      date        TEXT NOT NULL,
-      start_time  TEXT NOT NULL,
-      duration    INTEGER NOT NULL,
-      name        TEXT NOT NULL,
-      phone       TEXT NOT NULL,
-      created_at  TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-    -- One row per 30-minute block a booking occupies.
-    -- The UNIQUE constraint is what makes double booking impossible,
-    -- even if two people press "Book" at the exact same moment.
-    CREATE TABLE IF NOT EXISTS booked_slots (
-      booking_id INTEGER NOT NULL REFERENCES bookings(id) ON DELETE CASCADE,
-      barber_id  TEXT NOT NULL,
-      date       TEXT NOT NULL,
-      time       TEXT NOT NULL,
-      UNIQUE (barber_id, date, time)
-    );
-  `);
-  return db;
+function getSql() {
+  if (!g.__sql) {
+    const url = process.env.DATABASE_URL;
+    if (!url) throw new Error("DATABASE_URL is not set. Run `vercel env pull .env.local`.");
+    g.__sql = postgres(url, { ssl: "require", max: 5 });
+  }
+  return g.__sql;
 }
 
-/** Opened lazily on first use, so importing this file has no side effects. */
-const getDb = () => (g.__db ??= open());
+/** Creates tables on first use (once per server instance). */
+async function db() {
+  const sql = getSql();
+  g.__schema ??= (async () => {
+    await sql`
+      CREATE TABLE IF NOT EXISTS bookings (
+        id          SERIAL PRIMARY KEY,
+        barber_id   TEXT NOT NULL,
+        service_id  TEXT NOT NULL,
+        date        TEXT NOT NULL,
+        start_time  TEXT NOT NULL,
+        duration    INTEGER NOT NULL,
+        name        TEXT NOT NULL,
+        phone       TEXT NOT NULL,
+        created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+      )`;
+    // One row per 30-minute block a booking occupies.
+    // The UNIQUE constraint is what makes double booking impossible,
+    // even if two people press "Book" at the exact same moment.
+    await sql`
+      CREATE TABLE IF NOT EXISTS booked_slots (
+        booking_id INTEGER NOT NULL REFERENCES bookings(id) ON DELETE CASCADE,
+        barber_id  TEXT NOT NULL,
+        date       TEXT NOT NULL,
+        time       TEXT NOT NULL,
+        UNIQUE (barber_id, date, time)
+      )`;
+  })().catch((e) => {
+    g.__schema = undefined; // retry next time
+    throw e;
+  });
+  await g.__schema;
+  return sql;
+}
 
 export type BookingRow = {
   id: number;
@@ -51,46 +61,47 @@ export type BookingRow = {
   created_at: string;
 };
 
-export function takenBlocks(barberId: string, date: string): Set<string> {
-  const rows = getDb()
-    .prepare("SELECT time FROM booked_slots WHERE barber_id = ? AND date = ?")
-    .all(barberId, date) as { time: string }[];
+export async function takenBlocks(barberId: string, date: string): Promise<Set<string>> {
+  const sql = await db();
+  const rows = await sql<{ time: string }[]>`
+    SELECT time FROM booked_slots WHERE barber_id = ${barberId} AND date = ${date}`;
   return new Set(rows.map((r) => r.time));
 }
 
 export class SlotTakenError extends Error {}
 
 /** Inserts a booking and its blocks in one transaction. Throws SlotTakenError on conflict. */
-export function createBooking(b: Omit<BookingRow, "id" | "created_at">): number {
-  const db = getDb();
-  db.exec("BEGIN IMMEDIATE");
+export async function createBooking(b: Omit<BookingRow, "id" | "created_at">): Promise<number> {
+  const sql = await db();
   try {
-    const res = db
-      .prepare(
-        `INSERT INTO bookings (barber_id, service_id, date, start_time, duration, name, phone)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`
-      )
-      .run(b.barber_id, b.service_id, b.date, b.start_time, b.duration, b.name, b.phone);
-    const id = Number(res.lastInsertRowid);
-    const insertSlot = db.prepare(
-      "INSERT INTO booked_slots (booking_id, barber_id, date, time) VALUES (?, ?, ?, ?)"
-    );
-    for (const t of blocksFor(b.start_time, b.duration)) insertSlot.run(id, b.barber_id, b.date, t);
-    db.exec("COMMIT");
-    return id;
+    // sql.begin = BEGIN ... COMMIT, or ROLLBACK if anything inside throws.
+    return await sql.begin(async (tx) => {
+      const [{ id }] = await tx<{ id: number }[]>`
+        INSERT INTO bookings (barber_id, service_id, date, start_time, duration, name, phone)
+        VALUES (${b.barber_id}, ${b.service_id}, ${b.date}, ${b.start_time}, ${b.duration}, ${b.name}, ${b.phone})
+        RETURNING id`;
+      for (const t of blocksFor(b.start_time, b.duration)) {
+        await tx`INSERT INTO booked_slots (booking_id, barber_id, date, time)
+                 VALUES (${id}, ${b.barber_id}, ${b.date}, ${t})`;
+      }
+      return id;
+    });
   } catch (e) {
-    db.exec("ROLLBACK");
-    if (e instanceof Error && e.message.includes("UNIQUE")) throw new SlotTakenError();
+    // 23505 = Postgres "unique_violation"
+    if (e instanceof postgres.PostgresError && e.code === "23505") throw new SlotTakenError();
     throw e;
   }
 }
 
-export function listBookings(fromDate: string): BookingRow[] {
-  return getDb()
-    .prepare("SELECT * FROM bookings WHERE date >= ? ORDER BY date, start_time")
-    .all(fromDate) as BookingRow[];
+export async function listBookings(fromDate: string): Promise<BookingRow[]> {
+  const sql = await db();
+  return sql<BookingRow[]>`
+    SELECT * FROM bookings WHERE date >= ${fromDate} ORDER BY date, start_time`;
 }
 
-export function deleteBooking(id: number): boolean {
-  return getDb().prepare("DELETE FROM bookings WHERE id = ?").run(id).changes > 0;
+export async function deleteBooking(id: number): Promise<boolean> {
+  if (!Number.isInteger(id)) return false;
+  const sql = await db();
+  const res = await sql`DELETE FROM bookings WHERE id = ${id}`;
+  return res.count > 0;
 }
