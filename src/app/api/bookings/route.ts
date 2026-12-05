@@ -1,6 +1,8 @@
+import { after } from "next/server";
 import { getBarber, getService } from "@/lib/data";
 import { createBooking, SlotTakenError, takenBlocks } from "@/lib/db";
 import { freeStartTimes } from "@/lib/slots";
+import { notifyNewBooking } from "@/lib/telegram";
 
 // POST /api/bookings  { barber, service, date, time, name, phone }
 export async function POST(req: Request) {
@@ -25,7 +27,7 @@ export async function POST(req: Request) {
   }
 
   try {
-    const id = await createBooking({
+    const booking = {
       barber_id: barber.id,
       service_id: service.id,
       date,
@@ -33,7 +35,10 @@ export async function POST(req: Request) {
       duration: service.duration,
       name,
       phone,
-    });
+    };
+    const id = await createBooking(booking);
+    // Notify the barber after the response is sent, so the customer never waits for Telegram.
+    after(() => notifyNewBooking(booking));
     return Response.json({ id }, { status: 201 });
   } catch (e) {
     if (e instanceof SlotTakenError) {

@@ -99,9 +99,10 @@ export async function listBookings(fromDate: string): Promise<BookingRow[]> {
     SELECT * FROM bookings WHERE date >= ${fromDate} ORDER BY date, start_time`;
 }
 
-export async function deleteBooking(id: number): Promise<boolean> {
-  if (!Number.isInteger(id)) return false;
+/** Deletes a booking and returns it (or null if it didn't exist). */
+export async function deleteBooking(id: number): Promise<BookingRow | null> {
+  if (!Number.isInteger(id)) return null;
   const sql = await db();
-  const res = await sql`DELETE FROM bookings WHERE id = ${id}`;
-  return res.count > 0;
+  const [row] = await sql<BookingRow[]>`DELETE FROM bookings WHERE id = ${id} RETURNING *`;
+  return row ?? null;
 }
