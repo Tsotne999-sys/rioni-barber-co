@@ -1,6 +1,11 @@
-// Sends booking notifications to barbers on WhatsApp and/or Telegram.
+// Sends booking notifications to barbers by email, WhatsApp and/or Telegram.
 // Each channel is optional: if its env vars are missing, it's skipped.
 // A failed notification never breaks a booking.
+//
+// Email (via Resend, free tier):
+//   RESEND_API_KEY          key from resend.com
+//   EMAIL_GIORGI            barber's email (also EMAIL_LUKA, EMAIL_NIKA, EMAIL_OWNER)
+//   EMAIL_FROM              optional, needs a verified domain in Resend
 //
 // WhatsApp (via CallMeBot, free, for personal numbers):
 //   WHATSAPP_PHONE_GIORGI   barber's number, e.g. +995555123456
@@ -45,9 +50,39 @@ async function sendWhatsApp(who: string, { title, booking }: Message) {
   url.search = new URLSearchParams({ phone, text, apikey: key }).toString();
   const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
   // CallMeBot answers 200 even on errors and puts the reason in the body, so log it.
-  const body = (await res.text()).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 300);
+  const body = (await res.text()).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
   const ok = res.ok && /queued|sent/i.test(body);
-  console[ok ? "log" : "error"](`WhatsApp ${ok ? "sent" : "error"}`, who, res.status, body);
+  // Log only the outcome, not the message (it contains customer details).
+  const reason = body.match(/APIKey is invalid|queued|sent|[^.]*error[^.]*/i)?.[0] ?? "unknown response";
+  console[ok ? "log" : "error"](`WhatsApp ${ok ? "sent" : "error"}`, who, res.status, reason);
+}
+
+// ---------- Email (Resend) ----------
+async function sendEmail(who: string, { title, booking }: Message) {
+  const key = env("RESEND_API_KEY");
+  const to = env(`EMAIL_${who}`);
+  if (!key || !to) return;
+  const l = lines(booking);
+  // Without a verified domain, Resend only allows onboarding@resend.dev as sender,
+  // and only to the email address you signed up with.
+  const from = env("EMAIL_FROM") ?? "Rioni Barber Co. <onboarding@resend.dev>";
+  const rows = [l.client, l.service, l.when, l.barber]
+    .map((x) => `<p style="margin:6px 0;font-size:16px">${escapeHtml(x)}</p>`)
+    .join("");
+  const res = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      from,
+      to: [to],
+      subject: `${title} ${l.when.replace("📅 ", "")}`,
+      text: `${title}\n\n${l.client}\n${l.service}\n${l.when}\n${l.barber}`,
+      html: `<div style="font-family:sans-serif"><h2 style="margin:0 0 12px">${title}</h2>${rows}</div>`,
+    }),
+    signal: AbortSignal.timeout(8000),
+  });
+  const body = await res.text();
+  console[res.ok ? "log" : "error"](`Email ${res.ok ? "sent" : "error"}`, who, res.status, res.ok ? "" : body.slice(0, 300));
 }
 
 // ---------- Telegram ----------
@@ -72,6 +107,7 @@ async function sendTelegram(who: string, { title, booking }: Message) {
 // ---------- Public API ----------
 async function notify(msg: Message) {
   const jobs = recipients(msg.booking.barber_id).flatMap((who) => [
+    sendEmail(who, msg),
     sendWhatsApp(who, msg),
     sendTelegram(who, msg),
   ]);
