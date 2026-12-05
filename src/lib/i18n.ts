@@ -68,9 +68,7 @@ const en = {
   errGeneric: "Something went wrong. Please check your details and try again.",
 
   adminTitle: "Bookings",
-  adminPassword: "Admin password",
   login: "Log in",
-  wrongPassword: "Wrong password",
   allBarbers: "All barbers",
   refresh: "↻ Refresh",
   noBookings: "No upcoming bookings.",
@@ -81,6 +79,24 @@ const en = {
   colBarber: "Barber",
   cancel: "Cancel",
   confirmCancel: "Cancel this booking?",
+
+  loginTitle: "Staff login",
+  who: "Who are you?",
+  owner: "Owner",
+  password: "Password",
+  wrongLogin: "Wrong name or password",
+  logout: "Log out",
+  loggedInAs: "Logged in as",
+  myBookings: "My bookings",
+  staffTitle: "Barber accounts",
+  staffText: "Set a password for each barber. They log in with their name and see only their own bookings.",
+  canLogIn: "Can log in",
+  noPasswordYet: "No password yet",
+  newPassword: "New password (min. 8 characters)",
+  setPassword: "Set password",
+  resetPassword: "Reset password",
+  passwordSaved: "Password saved. Share it with the barber privately.",
+  passwordTooShort: "Password must be at least 8 characters.",
 };
 
 const ka: typeof en = {
@@ -132,9 +148,7 @@ const ka: typeof en = {
   errGeneric: "რაღაც შეცდომა მოხდა. გადაამოწმე მონაცემები და სცადე თავიდან.",
 
   adminTitle: "ჯავშნები",
-  adminPassword: "ადმინის პაროლი",
   login: "შესვლა",
-  wrongPassword: "არასწორი პაროლი",
   allBarbers: "ყველა ბარბერი",
   refresh: "↻ განახლება",
   noBookings: "მომავალი ჯავშნები არ არის.",
@@ -145,6 +159,24 @@ const ka: typeof en = {
   colBarber: "ბარბერი",
   cancel: "გაუქმება",
   confirmCancel: "გავაუქმოთ ეს ჯავშანი?",
+
+  loginTitle: "თანამშრომლების შესვლა",
+  who: "ვინ ხარ?",
+  owner: "მფლობელი",
+  password: "პაროლი",
+  wrongLogin: "არასწორი სახელი ან პაროლი",
+  logout: "გასვლა",
+  loggedInAs: "შესული ხარ როგორც",
+  myBookings: "ჩემი ჯავშნები",
+  staffTitle: "ბარბერების ანგარიშები",
+  staffText: "დაუყენე პაროლი თითოეულ ბარბერს. ისინი შედიან თავისი სახელით და ხედავენ მხოლოდ საკუთარ ჯავშნებს.",
+  canLogIn: "შესვლა შეუძლია",
+  noPasswordYet: "პაროლი ჯერ არ აქვს",
+  newPassword: "ახალი პაროლი (მინ. 8 სიმბოლო)",
+  setPassword: "პაროლის დაყენება",
+  resetPassword: "პაროლის შეცვლა",
+  passwordSaved: "პაროლი შენახულია. ბარბერს პირადად გადაეცი.",
+  passwordTooShort: "პაროლი მინიმუმ 8 სიმბოლო უნდა იყოს.",
 };
 
 export type Dict = typeof en;

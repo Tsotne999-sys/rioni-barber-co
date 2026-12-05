@@ -11,7 +11,10 @@ Customers pick a service, a barber and a free time slot; staff manage bookings i
 - Live availability: only free start times are shown, respecting service length, opening hours, closed days and the current time (Asia/Tbilisi)
 - **No double booking.** Each booking reserves its 30-minute blocks in a `booked_slots` table with `UNIQUE(barber_id, date, time)`, inside a transaction, so two simultaneous requests cannot both win
 - Server-side validation of every request (the client is never trusted)
-- Admin panel (`/ka/admin`): upcoming bookings, filter by barber, cancel
+- Staff login (`/ka/admin`) with roles:
+  - **Owner** sees every booking and sets each barber's password
+  - **Barbers** log in with their own name and see and cancel only their own bookings
+  - Passwords hashed with scrypt + salt; sessions are random tokens in an httpOnly cookie, stored hashed in the database
 - Email (Resend), WhatsApp and Telegram notifications: each barber gets a message on new and cancelled bookings (`src/lib/notify.ts`), sent with `after()` so customers never wait
 - Georgian and English (`/ka`, `/en`), Georgian by default, with a language switch on every page
 
@@ -32,8 +35,12 @@ Open http://localhost:3000. Admin: http://localhost:3000/ka/admin.
 |---|---|---|
 | GET | `/api/availability?barber=&service=&date=` | Free start times |
 | POST | `/api/bookings` | Create a booking (409 if the slot is taken) |
-| GET | `/api/admin/bookings` | Upcoming bookings (`x-admin-password` header) |
-| DELETE | `/api/admin/bookings/:id` | Cancel a booking |
+| POST | `/api/auth/login` | Log in (`owner` or a barber id) and get a session cookie |
+| POST | `/api/auth/logout` | Log out |
+| GET | `/api/auth/me` | Who is logged in |
+| GET | `/api/admin/bookings` | Upcoming bookings (owner: all, barber: own) |
+| DELETE | `/api/admin/bookings/:id` | Cancel a booking (owner: any, barber: own) |
+| GET/POST | `/api/admin/staff` | Owner only: list barbers / set a barber's password |
 
 ## Project structure
 ```
@@ -42,10 +49,10 @@ src/lib/i18n.ts     UI text dictionary (ka / en)
 src/proxy.ts        redirects / to /ka
 src/lib/slots.ts    time-slot logic (pure functions)
 src/lib/db.ts       Postgres schema and queries
+src/lib/auth.ts     password hashing, sessions, roles
 src/app/api/...     route handlers
 src/components/     BookingWizard, AdminPanel
 ```
 
 ## Ideas for next steps
 - SMS or email confirmation for customers (Twilio, Resend)
-- Proper auth for staff (Auth.js)

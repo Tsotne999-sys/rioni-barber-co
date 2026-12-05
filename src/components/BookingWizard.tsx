@@ -30,32 +30,39 @@ export default function BookingWizard({ lang }: { lang: Locale }) {
   const [barber, setBarber] = useState<string>();
   const [date, setDate] = useState<string>();
   const [time, setTime] = useState<string>();
-  const [times, setTimes] = useState<string[] | null>(null);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [error, setError] = useState<string>();
   const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState(false);
 
-  // Computed after mount: the date depends on the visitor's clock, not build time.
+  // Computed after mount: the date depends on the visitor's clock, not build time,
+  // so it can't be calculated while the page is pre-rendered.
   const [days, setDays] = useState<ReturnType<typeof upcomingDays>>([]);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- needs the browser's clock, see above
   useEffect(() => setDays(upcomingDays(lang)), [lang]);
   const svc = SERVICES.find((s) => s.id === service);
   const brb = BARBERS.find((b) => b.id === barber);
 
-  // Load free times whenever barber/service/date changes.
+  // Free times for the current barber/service/date. The result remembers which
+  // query it belongs to, so stale results show as "loading" instead of wrong data.
+  const query = service && barber && date ? `barber=${barber}&service=${service}&date=${date}` : null;
+  const [reload, setReload] = useState(0); // bump to fetch again
+  const [result, setResult] = useState<{ key: string; times: string[] }>();
+  const times = query && result?.key === `${query}#${reload}` ? result.times : null;
+
   useEffect(() => {
-    if (!service || !barber || !date) return;
+    if (!query) return;
+    const key = `${query}#${reload}`;
     let cancelled = false;
-    setTimes(null);
-    fetch(`/api/availability?barber=${barber}&service=${service}&date=${date}`)
+    fetch(`/api/availability?${query}`)
       .then((r) => r.json())
-      .then((d) => !cancelled && setTimes(d.times ?? []))
-      .catch(() => !cancelled && setTimes([]));
+      .then((d) => !cancelled && setResult({ key, times: d.times ?? [] }))
+      .catch(() => !cancelled && setResult({ key, times: [] }));
     return () => {
       cancelled = true;
     };
-  }, [service, barber, date]);
+  }, [query, reload]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -69,16 +76,11 @@ export default function BookingWizard({ lang }: { lang: Locale }) {
     setSubmitting(false);
     if (res.ok) return setDone(true);
     if (res.status !== 409) return setError(t.errGeneric);
+    // Slot got taken: send the user back to pick another time, with fresh data.
     setError(t.errSlotTaken);
-    {
-      // Slot got taken: send the user back to pick another time.
-      setTime(undefined);
-      setStep(3);
-      setTimes(null);
-      fetch(`/api/availability?barber=${barber}&service=${service}&date=${date}`)
-        .then((r) => r.json())
-        .then((d) => setTimes(d.times ?? []));
-    }
+    setTime(undefined);
+    setStep(3);
+    setReload((n) => n + 1);
   }
 
   if (done) {
