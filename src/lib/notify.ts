@@ -44,7 +44,10 @@ async function sendWhatsApp(who: string, { title, booking }: Message) {
   const url = new URL("https://api.callmebot.com/whatsapp.php");
   url.search = new URLSearchParams({ phone, text, apikey: key }).toString();
   const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
-  if (!res.ok) console.error("WhatsApp error", who, res.status);
+  // CallMeBot answers 200 even on errors and puts the reason in the body, so log it.
+  const body = (await res.text()).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 300);
+  const ok = res.ok && /queued|sent/i.test(body);
+  console[ok ? "log" : "error"](`WhatsApp ${ok ? "sent" : "error"}`, who, res.status, body);
 }
 
 // ---------- Telegram ----------
