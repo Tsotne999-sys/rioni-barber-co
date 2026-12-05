@@ -1,0 +1,151 @@
+// All UI text in both languages. Add a key here, then use t.key in components.
+export const LOCALES = ["ka", "en"] as const;
+export type Locale = (typeof LOCALES)[number];
+export const DEFAULT_LOCALE: Locale = "ka";
+
+export const hasLocale = (l: string): l is Locale => (LOCALES as readonly string[]).includes(l);
+
+// Day/month names written out by hand: some browsers ship without Georgian
+// locale data, so Intl/toLocaleDateString("ka-GE") can fall back to English.
+const WEEKDAYS: Record<Locale, string[]> = {
+  en: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
+  ka: ["კვი", "ორშ", "სამ", "ოთხ", "ხუთ", "პარ", "შაბ"],
+};
+const MONTHS: Record<Locale, string[]> = {
+  en: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+  ka: ["იან", "თებ", "მარ", "აპრ", "მაი", "ივნ", "ივლ", "აგვ", "სექ", "ოქტ", "ნოე", "დეკ"],
+};
+
+export const weekdayName = (d: Date, lang: Locale) => WEEKDAYS[lang][d.getDay()];
+export const dayMonth = (d: Date, lang: Locale) => `${d.getDate()} ${MONTHS[lang][d.getMonth()]}`;
+
+const en = {
+  metaTitle: "Rioni Barber Co. | Barbershop in Kutaisi",
+  metaDescription: "Premium haircuts, fades and beard care in Kutaisi. Book online in seconds.",
+  navServices: "Services",
+  navTeam: "Team",
+  navContact: "Contact",
+  bookNow: "Book now",
+  heroTag: "Est. 2026",
+  heroTitle1: "Sharp cuts.",
+  heroTitle2: "No waiting.",
+  heroText: "Classic barbering with a modern edge. Pick your barber, pick your time, and walk in like you own the place.",
+  heroCta: "Book an appointment",
+  viewPrices: "View prices",
+  servicesTitle: "Services",
+  servicesText: "Honest prices, no surprises.",
+  min: "min",
+  teamTitle: "Meet the team",
+  visitUs: "Visit us",
+  openingHours: "Opening hours",
+  monSat: "Mon – Sat",
+  sunday: "Sunday",
+  closed: "Closed",
+
+  bookTitle: "Book an appointment",
+  bookSubtitle: "Takes less than a minute.",
+  stepService: "Service",
+  stepBarber: "Barber",
+  stepTime: "Time",
+  stepDetails: "Details",
+  pickDay: "Pick a day to see free times.",
+  loading: "Loading…",
+  noTimes: "No free times this day. Try another one.",
+  summaryService: "Service",
+  summaryBarber: "Barber",
+  summaryWhen: "When",
+  at: "at",
+  fullName: "Full name",
+  phone: "Phone",
+  confirm: "Confirm booking",
+  booking: "Booking…",
+  back: "← Back",
+  booked: "You're booked!",
+  with: "with",
+  seeYou: "See you soon,",
+  another: "Make another booking",
+  errSlotTaken: "Sorry, that time was just booked. Please pick another one.",
+  errGeneric: "Something went wrong. Please check your details and try again.",
+
+  adminTitle: "Bookings",
+  adminPassword: "Admin password",
+  login: "Log in",
+  wrongPassword: "Wrong password",
+  allBarbers: "All barbers",
+  refresh: "↻ Refresh",
+  noBookings: "No upcoming bookings.",
+  colDate: "Date",
+  colTime: "Time",
+  colClient: "Client",
+  colService: "Service",
+  colBarber: "Barber",
+  cancel: "Cancel",
+  confirmCancel: "Cancel this booking?",
+};
+
+const ka: typeof en = {
+  metaTitle: "Rioni Barber Co. | ბარბერშოპი ქუთაისში",
+  metaDescription: "შეჭრა, ფეიდი და წვერის მოვლა ქუთაისში. დაჯავშნე ონლაინ რამდენიმე წამში.",
+  navServices: "სერვისები",
+  navTeam: "გუნდი",
+  navContact: "კონტაქტი",
+  bookNow: "დაჯავშნა",
+  heroTag: "დაარსდა 2026",
+  heroTitle1: "ზუსტი შეჭრა.",
+  heroTitle2: "ლოდინის გარეშე.",
+  heroText: "კლასიკური ბარბერინგი თანამედროვე სტილით. აირჩიე ბარბერი, აირჩიე დრო და მოდი პირდაპირ შენს საათზე.",
+  heroCta: "ჩაეწერე ახლავე",
+  viewPrices: "ფასები",
+  servicesTitle: "სერვისები",
+  servicesText: "სამართლიანი ფასები, სიურპრიზების გარეშე.",
+  min: "წთ",
+  teamTitle: "ჩვენი გუნდი",
+  visitUs: "გვეწვიე",
+  openingHours: "სამუშაო საათები",
+  monSat: "ორშ – შაბ",
+  sunday: "კვირა",
+  closed: "დაკეტილია",
+
+  bookTitle: "ჩაწერა",
+  bookSubtitle: "ერთ წუთზე ნაკლებს წაიღებს.",
+  stepService: "სერვისი",
+  stepBarber: "ბარბერი",
+  stepTime: "დრო",
+  stepDetails: "დეტალები",
+  pickDay: "აირჩიე დღე, რომ თავისუფალი საათები ნახო.",
+  loading: "იტვირთება…",
+  noTimes: "ამ დღეს თავისუფალი დრო აღარ არის. სცადე სხვა დღე.",
+  summaryService: "სერვისი",
+  summaryBarber: "ბარბერი",
+  summaryWhen: "როდის",
+  at: "",
+  fullName: "სახელი და გვარი",
+  phone: "ტელეფონი",
+  confirm: "დადასტურება",
+  booking: "იგზავნება…",
+  back: "← უკან",
+  booked: "ჩაწერილი ხარ!",
+  with: "·",
+  seeYou: "გელოდებით,",
+  another: "კიდევ ჩაწერა",
+  errSlotTaken: "ეს დრო ახლახან დაიკავეს. გთხოვ, აირჩიე სხვა.",
+  errGeneric: "რაღაც შეცდომა მოხდა. გადაამოწმე მონაცემები და სცადე თავიდან.",
+
+  adminTitle: "ჯავშნები",
+  adminPassword: "ადმინის პაროლი",
+  login: "შესვლა",
+  wrongPassword: "არასწორი პაროლი",
+  allBarbers: "ყველა ბარბერი",
+  refresh: "↻ განახლება",
+  noBookings: "მომავალი ჯავშნები არ არის.",
+  colDate: "თარიღი",
+  colTime: "დრო",
+  colClient: "კლიენტი",
+  colService: "სერვისი",
+  colBarber: "ბარბერი",
+  cancel: "გაუქმება",
+  confirmCancel: "გავაუქმოთ ეს ჯავშანი?",
+};
+
+export type Dict = typeof en;
+export const DICTS: Record<Locale, Dict> = { en, ka };

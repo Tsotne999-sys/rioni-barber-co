@@ -11,7 +11,8 @@ Customers pick a service, a barber and a free time slot; staff manage bookings i
 - Live availability: only free start times are shown, respecting service length, opening hours, closed days and the current time (Asia/Tbilisi)
 - **No double booking.** Each booking reserves its 30-minute blocks in a `booked_slots` table with `UNIQUE(barber_id, date, time)`, inside a transaction, so two simultaneous requests cannot both win
 - Server-side validation of every request (the client is never trusted)
-- Admin panel (`/admin`): upcoming bookings, filter by barber, cancel
+- Admin panel (`/ka/admin`): upcoming bookings, filter by barber, cancel
+- Georgian and English (`/ka`, `/en`), Georgian by default, with a language switch on every page
 
 ## Run locally
 Requires Node.js 20+ and a Postgres database (tables are created automatically on first request).
@@ -23,7 +24,7 @@ npm run dev
 ```
 Or, if the project is linked to Vercel: `vercel env pull .env.local`.
 
-Open http://localhost:3000. Admin: http://localhost:3000/admin.
+Open http://localhost:3000. Admin: http://localhost:3000/ka/admin.
 
 ## API
 | Method | Route | Description |
@@ -35,7 +36,9 @@ Open http://localhost:3000. Admin: http://localhost:3000/admin.
 
 ## Project structure
 ```
-src/lib/data.ts     shop info, services, barbers
+src/lib/data.ts     shop info, services, barbers (in both languages)
+src/lib/i18n.ts     UI text dictionary (ka / en)
+src/proxy.ts        redirects / to /ka
 src/lib/slots.ts    time-slot logic (pure functions)
 src/lib/db.ts       Postgres schema and queries
 src/app/api/...     route handlers
@@ -45,4 +48,3 @@ src/components/     BookingWizard, AdminPanel
 ## Ideas for next steps
 - SMS or email confirmation (Twilio, Resend)
 - Proper auth for staff (Auth.js)
-- Georgian language version

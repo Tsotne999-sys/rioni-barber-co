@@ -6,8 +6,8 @@
   --color-line: #2a2a2e;
   --color-gold: #c9a45c;
   --color-gold-soft: #e3c98f;
-  --font-sans: var(--font-inter);
-  --font-display: var(--font-playfair);
+  --font-sans: var(--font-inter), var(--font-geo-sans);
+  --font-display: var(--font-playfair), var(--font-geo-serif);
 }
 
 html { scroll-behavior: smooth; }

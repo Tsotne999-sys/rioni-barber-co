@@ -2,11 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { BARBERS, SERVICES, SHOP } from "@/lib/data";
+import { dayMonth, DICTS, weekdayName, type Locale } from "@/lib/i18n";
 
 type Step = 1 | 2 | 3 | 4;
 
 /** Next 14 days as YYYY-MM-DD (local), skipping closed weekdays. */
-function upcomingDays() {
+function upcomingDays(lang: Locale) {
   const out: { iso: string; label: string; day: string }[] = [];
   const d = new Date();
   for (let i = 0; out.length < 12 && i < 21; i++) {
@@ -15,14 +16,15 @@ function upcomingDays() {
     const iso = `${cur.getFullYear()}-${String(cur.getMonth() + 1).padStart(2, "0")}-${String(cur.getDate()).padStart(2, "0")}`;
     out.push({
       iso,
-      day: cur.toLocaleDateString("en-GB", { weekday: "short" }),
-      label: cur.toLocaleDateString("en-GB", { day: "numeric", month: "short" }),
+      day: weekdayName(cur, lang),
+      label: dayMonth(cur, lang),
     });
   }
   return out;
 }
 
-export default function BookingWizard() {
+export default function BookingWizard({ lang }: { lang: Locale }) {
+  const t = DICTS[lang];
   const [step, setStep] = useState<Step>(1);
   const [service, setService] = useState<string>();
   const [barber, setBarber] = useState<string>();
@@ -37,7 +39,7 @@ export default function BookingWizard() {
 
   // Computed after mount: the date depends on the visitor's clock, not build time.
   const [days, setDays] = useState<ReturnType<typeof upcomingDays>>([]);
-  useEffect(() => setDays(upcomingDays()), []);
+  useEffect(() => setDays(upcomingDays(lang)), [lang]);
   const svc = SERVICES.find((s) => s.id === service);
   const brb = BARBERS.find((b) => b.id === barber);
 
@@ -66,9 +68,9 @@ export default function BookingWizard() {
     });
     setSubmitting(false);
     if (res.ok) return setDone(true);
-    const data = await res.json().catch(() => ({}));
-    setError(data.error ?? "Something went wrong");
-    if (res.status === 409) {
+    if (res.status !== 409) return setError(t.errGeneric);
+    setError(t.errSlotTaken);
+    {
       // Slot got taken: send the user back to pick another time.
       setTime(undefined);
       setStep(3);
@@ -83,11 +85,11 @@ export default function BookingWizard() {
     return (
       <div className="mt-10 rounded-2xl border border-gold/50 bg-panel p-10 text-center">
         <div className="text-5xl">✂️</div>
-        <h2 className="mt-4 font-display text-3xl">You&apos;re booked!</h2>
+        <h2 className="mt-4 font-display text-3xl">{t.booked}</h2>
         <p className="mt-3 text-neutral-300">
-          {svc?.name} with {brb?.name} on {date} at {time}.
+          {svc?.name[lang]} {t.with} {brb?.name[lang]} · {date} {t.at} {time}
         </p>
-        <p className="mt-1 text-sm text-neutral-500">See you soon, {name.split(" ")[0]}.</p>
+        <p className="mt-1 text-sm text-neutral-500">{t.seeYou} {name.split(" ")[0]}!</p>
         <button
           onClick={() => {
             setDone(false); setStep(1); setService(undefined); setBarber(undefined);
@@ -95,7 +97,7 @@ export default function BookingWizard() {
           }}
           className="mt-8 rounded-full border border-line px-6 py-2 hover:border-gold"
         >
-          Make another booking
+          {t.another}
         </button>
       </div>
     );
@@ -108,7 +110,7 @@ export default function BookingWizard() {
     <div className="mt-10">
       {/* Progress */}
       <ol className="mb-8 flex gap-2 text-xs uppercase tracking-wider">
-        {["Service", "Barber", "Time", "Details"].map((label, i) => (
+        {[t.stepService, t.stepBarber, t.stepTime, t.stepDetails].map((label, i) => (
           <li key={label} className="flex-1">
             <div className={`h-1 rounded-full ${step > i ? "bg-gold" : "bg-line"}`} />
             <span className={`mt-2 block ${step === i + 1 ? "text-gold" : "text-neutral-500"}`}>{label}</span>
@@ -122,8 +124,8 @@ export default function BookingWizard() {
         <div className="grid gap-3 sm:grid-cols-2">
           {SERVICES.map((s) => (
             <button key={s.id} className={card(service === s.id)} onClick={() => { setService(s.id); setTime(undefined); setStep(2); }}>
-              <div className="flex justify-between"><span className="font-medium">{s.name}</span><span className="text-gold">{s.price} ₾</span></div>
-              <span className="text-sm text-neutral-400">{s.duration} min</span>
+              <div className="flex justify-between"><span className="font-medium">{s.name[lang]}</span><span className="text-gold">{s.price} ₾</span></div>
+              <span className="text-sm text-neutral-400">{s.duration} {t.min}</span>
             </button>
           ))}
         </div>
@@ -134,8 +136,8 @@ export default function BookingWizard() {
           {BARBERS.map((b) => (
             <button key={b.id} className={card(barber === b.id)} onClick={() => { setBarber(b.id); setTime(undefined); setStep(3); }}>
               <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full border border-gold/50 font-display text-xl text-gold">{b.initials}</div>
-              <div className="font-medium">{b.name}</div>
-              <div className="text-sm text-neutral-400">{b.role}</div>
+              <div className="font-medium">{b.name[lang]}</div>
+              <div className="text-sm text-neutral-400">{b.role[lang]}</div>
             </button>
           ))}
         </div>
@@ -156,9 +158,9 @@ export default function BookingWizard() {
             ))}
           </div>
           <div className="mt-6">
-            {!date && <p className="text-neutral-500">Pick a day to see free times.</p>}
-            {date && times === null && <p className="text-neutral-500">Loading…</p>}
-            {date && times?.length === 0 && <p className="text-neutral-500">No free times this day. Try another one.</p>}
+            {!date && <p className="text-neutral-500">{t.pickDay}</p>}
+            {date && times === null && <p className="text-neutral-500">{t.loading}</p>}
+            {date && times?.length === 0 && <p className="text-neutral-500">{t.noTimes}</p>}
             {date && times && times.length > 0 && (
               <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
                 {times.map((t) => (
@@ -176,29 +178,29 @@ export default function BookingWizard() {
       {step === 4 && (
         <form onSubmit={submit} className="space-y-5">
           <div className="rounded-xl border border-line bg-panel p-4 text-sm">
-            <div className="flex justify-between"><span className="text-neutral-400">Service</span><span>{svc?.name} · {svc?.price} ₾</span></div>
-            <div className="mt-1 flex justify-between"><span className="text-neutral-400">Barber</span><span>{brb?.name}</span></div>
-            <div className="mt-1 flex justify-between"><span className="text-neutral-400">When</span><span>{date} at {time}</span></div>
+            <div className="flex justify-between"><span className="text-neutral-400">{t.summaryService}</span><span>{svc?.name[lang]} · {svc?.price} ₾</span></div>
+            <div className="mt-1 flex justify-between"><span className="text-neutral-400">{t.summaryBarber}</span><span>{brb?.name[lang]}</span></div>
+            <div className="mt-1 flex justify-between"><span className="text-neutral-400">{t.summaryWhen}</span><span>{date} {t.at} {time}</span></div>
           </div>
           <label className="block">
-            <span className="text-sm text-neutral-400">Full name</span>
+            <span className="text-sm text-neutral-400">{t.fullName}</span>
             <input required minLength={2} maxLength={60} value={name} onChange={(e) => setName(e.target.value)}
               className="mt-1 w-full rounded-lg border border-line bg-panel px-4 py-3 outline-none focus:border-gold" />
           </label>
           <label className="block">
-            <span className="text-sm text-neutral-400">Phone</span>
+            <span className="text-sm text-neutral-400">{t.phone}</span>
             <input required type="tel" placeholder="+995 5XX XX XX XX" value={phone} onChange={(e) => setPhone(e.target.value)}
               className="mt-1 w-full rounded-lg border border-line bg-panel px-4 py-3 outline-none focus:border-gold" />
           </label>
           <button disabled={submitting} className="w-full rounded-full bg-gold py-3 font-medium text-ink hover:bg-gold-soft disabled:opacity-60">
-            {submitting ? "Booking…" : "Confirm booking"}
+            {submitting ? t.booking : t.confirm}
           </button>
         </form>
       )}
 
       {step > 1 && (
         <button onClick={() => { setError(undefined); setStep((s) => (s - 1) as Step); }} className="mt-8 text-sm text-neutral-400 hover:text-gold">
-          ← Back
+          {t.back}
         </button>
       )}
     </div>
