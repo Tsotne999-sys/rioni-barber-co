@@ -1,7 +1,7 @@
 import { after, type NextRequest } from "next/server";
 import { isAdmin } from "@/lib/admin";
 import { deleteBooking } from "@/lib/db";
-import { notifyCancelled } from "@/lib/telegram";
+import { notifyCancelled } from "@/lib/notify";
 
 export async function DELETE(req: NextRequest, ctx: RouteContext<"/api/admin/bookings/[id]">) {
   if (!isAdmin(req)) return Response.json({ error: "Unauthorized" }, { status: 401 });

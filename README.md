@@ -12,7 +12,7 @@ Customers pick a service, a barber and a free time slot; staff manage bookings i
 - **No double booking.** Each booking reserves its 30-minute blocks in a `booked_slots` table with `UNIQUE(barber_id, date, time)`, inside a transaction, so two simultaneous requests cannot both win
 - Server-side validation of every request (the client is never trusted)
 - Admin panel (`/ka/admin`): upcoming bookings, filter by barber, cancel
-- Telegram notifications: each barber gets a message on new and cancelled bookings (`src/lib/telegram.ts`), sent with `after()` so customers never wait
+- WhatsApp and Telegram notifications: each barber gets a message on new and cancelled bookings (`src/lib/notify.ts`), sent with `after()` so customers never wait
 - Georgian and English (`/ka`, `/en`), Georgian by default, with a language switch on every page
 
 ## Run locally

@@ -2,7 +2,7 @@ import { after } from "next/server";
 import { getBarber, getService } from "@/lib/data";
 import { createBooking, SlotTakenError, takenBlocks } from "@/lib/db";
 import { freeStartTimes } from "@/lib/slots";
-import { notifyNewBooking } from "@/lib/telegram";
+import { notifyNewBooking } from "@/lib/notify";
 
 // POST /api/bookings  { barber, service, date, time, name, phone }
 export async function POST(req: Request) {
@@ -37,7 +37,7 @@ export async function POST(req: Request) {
       phone,
     };
     const id = await createBooking(booking);
-    // Notify the barber after the response is sent, so the customer never waits for Telegram.
+    // Notify the barber after the response is sent, so the customer never waits for WhatsApp/Telegram.
     after(() => notifyNewBooking(booking));
     return Response.json({ id }, { status: 201 });
   } catch (e) {
