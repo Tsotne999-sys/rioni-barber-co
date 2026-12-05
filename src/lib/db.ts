@@ -1,5 +1,5 @@
 import postgres from "postgres";
-import { blocksFor } from "./slots";
+import { blocksFor, timeOffBlocks, type TimeOff } from "./slots";
 
 // Postgres connection (Neon on Vercel). DATABASE_URL comes from env vars.
 // Reuse one client across hot reloads in dev.
@@ -49,6 +49,18 @@ async function db() {
         password_hash TEXT NOT NULL,
         updated_at    TIMESTAMPTZ NOT NULL DEFAULT now()
       )`;
+    // Periods a barber doesn't work. NULL times = the whole day.
+    await sql`
+      CREATE TABLE IF NOT EXISTS time_off (
+        id         SERIAL PRIMARY KEY,
+        barber_id  TEXT NOT NULL,
+        date_from  TEXT NOT NULL,
+        date_to    TEXT NOT NULL,
+        time_from  TEXT,
+        time_to    TEXT,
+        note       TEXT NOT NULL DEFAULT '',
+        created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+      )`;
     // Logged-in sessions. The cookie holds a random token; we store only its hash,
     // so a database leak can't be used to log in.
     await sql`
@@ -77,11 +89,17 @@ export type BookingRow = {
   created_at: string;
 };
 
+/** Blocks a barber can't take on a date: already booked, or time off. */
 export async function takenBlocks(barberId: string, date: string): Promise<Set<string>> {
   const sql = await db();
-  const rows = await sql<{ time: string }[]>`
-    SELECT time FROM booked_slots WHERE barber_id = ${barberId} AND date = ${date}`;
-  return new Set(rows.map((r) => r.time));
+  const [booked, off] = await Promise.all([
+    sql<{ time: string }[]>`
+      SELECT time FROM booked_slots WHERE barber_id = ${barberId} AND date = ${date}`,
+    sql<TimeOff[]>`
+      SELECT date_from, date_to, time_from, time_to FROM time_off
+      WHERE barber_id = ${barberId} AND date_from <= ${date} AND date_to >= ${date}`,
+  ]);
+  return new Set([...booked.map((r) => r.time), ...timeOffBlocks(off, date)]);
 }
 
 export class SlotTakenError extends Error {}
@@ -178,4 +196,50 @@ export async function findSessionUser(tokenHash: string): Promise<string | null>
 export async function deleteSession(tokenHash: string) {
   const sql = await db();
   await sql`DELETE FROM sessions WHERE token_hash = ${tokenHash}`;
+}
+
+// ---------- Time off ----------
+
+export type TimeOffRow = TimeOff & { id: number; barber_id: string; note: string };
+
+/** Time off that hasn't ended yet. Pass barberId for one barber only. */
+export async function listTimeOff(fromDate: string, barberId?: string): Promise<TimeOffRow[]> {
+  const sql = await db();
+  return barberId
+    ? sql<TimeOffRow[]>`
+        SELECT id, barber_id, date_from, date_to, time_from, time_to, note FROM time_off
+        WHERE date_to >= ${fromDate} AND barber_id = ${barberId} ORDER BY date_from, time_from`
+    : sql<TimeOffRow[]>`
+        SELECT id, barber_id, date_from, date_to, time_from, time_to, note FROM time_off
+        WHERE date_to >= ${fromDate} ORDER BY date_from, time_from`;
+}
+
+export async function addTimeOff(t: Omit<TimeOffRow, "id">): Promise<number> {
+  const sql = await db();
+  const [{ id }] = await sql<{ id: number }[]>`
+    INSERT INTO time_off (barber_id, date_from, date_to, time_from, time_to, note)
+    VALUES (${t.barber_id}, ${t.date_from}, ${t.date_to}, ${t.time_from}, ${t.time_to}, ${t.note})
+    RETURNING id`;
+  return id;
+}
+
+export async function getTimeOff(id: number): Promise<TimeOffRow | null> {
+  if (!Number.isInteger(id)) return null;
+  const sql = await db();
+  const [row] = await sql<TimeOffRow[]>`
+    SELECT id, barber_id, date_from, date_to, time_from, time_to, note FROM time_off WHERE id = ${id}`;
+  return row ?? null;
+}
+
+export async function deleteTimeOff(id: number) {
+  const sql = await db();
+  await sql`DELETE FROM time_off WHERE id = ${id}`;
+}
+
+/** A barber's bookings between two dates (inclusive). */
+export async function bookingsBetween(barberId: string, from: string, to: string): Promise<BookingRow[]> {
+  const sql = await db();
+  return sql<BookingRow[]>`
+    SELECT * FROM bookings WHERE barber_id = ${barberId} AND date >= ${from} AND date <= ${to}
+    ORDER BY date, start_time`;
 }

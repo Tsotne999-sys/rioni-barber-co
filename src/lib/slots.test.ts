@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { blocksFor, freeStartTimes, toMinutes, toTime } from "./slots";
+import { blocksFor, freeStartTimes, isSlotTime, overlapsTimeOff, timeOffBlocks, toMinutes, toTime } from "./slots";
 
 // The shop is in Tbilisi (UTC+4). We freeze "now" so tests don't depend on the real clock.
 // Monday 7 Dec 2026, 10:00 in Tbilisi = 06:00 UTC.
@@ -81,5 +81,50 @@ describe("freeStartTimes", () => {
     // 21:00 UTC on Sunday is already 01:00 on Monday in Tbilisi.
     vi.setSystemTime(new Date("2026-12-06T21:00:00Z"));
     expect(freeStartTimes("2026-12-07", 30, new Set())[0]).toBe("10:00");
+  });
+});
+
+describe("time off", () => {
+  const vacation = { date_from: "2026-12-14", date_to: "2026-12-16", time_from: null, time_to: null };
+  const afternoon = { date_from: "2026-12-14", date_to: "2026-12-14", time_from: "14:00", time_to: "16:00" };
+
+  it("closes the whole day when no times are given", () => {
+    expect(timeOffBlocks([vacation], "2026-12-15")).toHaveLength(20);
+    expect(freeStartTimes("2026-12-15", 30, new Set(timeOffBlocks([vacation], "2026-12-15")))).toEqual([]);
+  });
+
+  it("includes both the first and the last day of the period", () => {
+    expect(timeOffBlocks([vacation], "2026-12-14")).not.toHaveLength(0);
+    expect(timeOffBlocks([vacation], "2026-12-16")).not.toHaveLength(0);
+    expect(timeOffBlocks([vacation], "2026-12-17")).toHaveLength(0);
+  });
+
+  it("closes only the given hours (end time not included)", () => {
+    expect(timeOffBlocks([afternoon], "2026-12-14")).toEqual(["14:00", "14:30", "15:00", "15:30"]);
+    const free = freeStartTimes("2026-12-14", 30, new Set(timeOffBlocks([afternoon], "2026-12-14")));
+    expect(free).toContain("13:30");
+    expect(free).not.toContain("14:00");
+    expect(free).toContain("16:00");
+  });
+
+  it("blocks a long service that would run into the time off", () => {
+    const free = freeStartTimes("2026-12-14", 60, new Set(timeOffBlocks([afternoon], "2026-12-14")));
+    expect(free).not.toContain("13:30"); // 13:30-14:30 overlaps 14:00
+    expect(free).toContain("13:00");
+  });
+
+  it("finds bookings that clash with time off", () => {
+    expect(overlapsTimeOff({ date: "2026-12-14", start_time: "13:30", duration: 60 }, afternoon)).toBe(true);
+    expect(overlapsTimeOff({ date: "2026-12-14", start_time: "13:00", duration: 60 }, afternoon)).toBe(false);
+    expect(overlapsTimeOff({ date: "2026-12-14", start_time: "16:00", duration: 30 }, afternoon)).toBe(false);
+    expect(overlapsTimeOff({ date: "2026-12-15", start_time: "15:00", duration: 30 }, afternoon)).toBe(false);
+  });
+
+  it("validates slot times", () => {
+    expect(isSlotTime("14:30")).toBe(true);
+    expect(isSlotTime("20:00")).toBe(true); // closing time is a valid end
+    expect(isSlotTime("14:15")).toBe(false);
+    expect(isSlotTime("09:00")).toBe(false);
+    expect(isSlotTime("2pm")).toBe(false);
   });
 });

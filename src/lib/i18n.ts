@@ -97,6 +97,23 @@ const en = {
   resetPassword: "Reset password",
   passwordSaved: "Password saved. Share it with the barber privately.",
   passwordTooShort: "Password must be at least 8 characters.",
+
+  timeOffTitle: "Time off",
+  timeOffText: "Days or hours a barber doesn't work. Clients can't book those times.",
+  addTimeOff: "Add time off",
+  fromDate: "From",
+  toDate: "To",
+  wholeDay: "Whole day",
+  fromTime: "From",
+  toTime: "Until",
+  note: "Note (optional)",
+  notePlaceholder: "e.g. vacation, doctor",
+  save: "Save",
+  noTimeOff: "No upcoming time off.",
+  remove: "Remove",
+  confirmRemove: "Remove this time off?",
+  timeOffSaved: "Saved. Clients can no longer book these times.",
+  conflictsWarning: "Heads up: these bookings are already in that time. Contact the clients, then cancel them above:",
 };
 
 const ka: typeof en = {
@@ -177,6 +194,23 @@ const ka: typeof en = {
   resetPassword: "პაროლის შეცვლა",
   passwordSaved: "პაროლი შენახულია. ბარბერს პირადად გადაეცი.",
   passwordTooShort: "პაროლი მინიმუმ 8 სიმბოლო უნდა იყოს.",
+
+  timeOffTitle: "დასვენება",
+  timeOffText: "დღეები ან საათები, როცა ბარბერი არ მუშაობს. კლიენტები ამ დროზე ვერ ჩაეწერებიან.",
+  addTimeOff: "დასვენების დამატება",
+  fromDate: "დან",
+  toDate: "მდე",
+  wholeDay: "მთელი დღე",
+  fromTime: "დან",
+  toTime: "მდე",
+  note: "შენიშვნა (არასავალდებულო)",
+  notePlaceholder: "მაგ. შვებულება, ექიმთან",
+  save: "შენახვა",
+  noTimeOff: "მომავალი დასვენება არ არის.",
+  remove: "წაშლა",
+  confirmRemove: "წავშალოთ ეს დასვენება?",
+  timeOffSaved: "შენახულია. კლიენტები ამ დროზე ვეღარ ჩაეწერებიან.",
+  conflictsWarning: "ყურადღება: ამ დროზე უკვე არის ჯავშნები. დაუკავშირდი კლიენტებს და შემდეგ გააუქმე ზემოთ:",
 };
 
 export type Dict = typeof en;

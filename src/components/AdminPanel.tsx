@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { BARBERS, getBarber, getService } from "@/lib/data";
+import { BARBERS, getBarber, getService, SHOP, SLOT_MINUTES } from "@/lib/data";
 import { DICTS, type Dict, type Locale } from "@/lib/i18n";
 
 type Booking = {
@@ -44,6 +44,7 @@ export default function AdminPanel({ lang }: { lang: Locale }) {
         <button onClick={logout} className="text-neutral-400 hover:text-gold">{t.logout}</button>
       </div>
       <Bookings t={t} lang={lang} user={user} onUnauthorized={onUnauthorized} />
+      <TimeOff t={t} lang={lang} user={user} />
       {user.role === "owner" && <Staff t={t} lang={lang} />}
     </div>
   );
@@ -249,6 +250,174 @@ function Staff({ t, lang }: { t: Dict; lang: Locale }) {
                 </button>
               </form>
             )}
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+type Period = {
+  id: number; barber_id: string; date_from: string; date_to: string;
+  time_from: string | null; time_to: string | null; note: string;
+};
+
+/** Every slot boundary from opening to closing: 10:00, 10:30, ... 20:00 */
+const SLOT_TIMES = Array.from(
+  { length: ((SHOP.closeHour - SHOP.openHour) * 60) / SLOT_MINUTES + 1 },
+  (_, i) => {
+    const m = SHOP.openHour * 60 + i * SLOT_MINUTES;
+    return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+  },
+);
+
+/** Days or hours a barber doesn't work. Barbers manage their own; the owner manages all. */
+function TimeOff({ t, lang, user }: { t: Dict; lang: Locale; user: User }) {
+  const isOwner = user.role === "owner";
+  const [periods, setPeriods] = useState<Period[]>([]);
+  const [reload, setReload] = useState(0);
+  const [open, setOpen] = useState(false);
+  const [barberId, setBarberId] = useState(isOwner ? BARBERS[0].id : user.id);
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const [wholeDay, setWholeDay] = useState(true);
+  const [timeFrom, setTimeFrom] = useState("14:00");
+  const [timeTo, setTimeTo] = useState("16:00");
+  const [note, setNote] = useState("");
+  const [message, setMessage] = useState<{ ok: boolean; text: string }>();
+  const [conflicts, setConflicts] = useState<Booking[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/admin/time-off")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => data && !cancelled && setPeriods(data.timeOff));
+    return () => {
+      cancelled = true;
+    };
+  }, [reload]);
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    setConflicts([]);
+    const res = await fetch("/api/admin/time-off", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        barberId, dateFrom, dateTo: dateTo || dateFrom, note,
+        ...(wholeDay ? {} : { timeFrom, timeTo }),
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return setMessage({ ok: false, text: data.error ?? t.errGeneric });
+    setMessage({ ok: true, text: t.timeOffSaved });
+    setConflicts(data.conflicts ?? []);
+    setOpen(false);
+    setDateFrom(""); setDateTo(""); setNote("");
+    setReload((n) => n + 1);
+  }
+
+  async function remove(id: number) {
+    if (!confirm(t.confirmRemove)) return;
+    await fetch(`/api/admin/time-off/${id}`, { method: "DELETE" });
+    setReload((n) => n + 1);
+  }
+
+  const when = (p: Period) => {
+    const days = p.date_from === p.date_to ? p.date_from : `${p.date_from} → ${p.date_to}`;
+    return p.time_from ? `${days} · ${p.time_from}–${p.time_to}` : `${days} · ${t.wholeDay}`;
+  };
+
+  return (
+    <section className="mt-14">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 className="font-display text-2xl">{t.timeOffTitle}</h2>
+          <p className="mt-1 text-sm text-neutral-400">{t.timeOffText}</p>
+        </div>
+        {!open && (
+          <button onClick={() => { setOpen(true); setMessage(undefined); setConflicts([]); }}
+            className="rounded-full border border-line px-4 py-1.5 text-sm hover:border-gold">
+            + {t.addTimeOff}
+          </button>
+        )}
+      </div>
+
+      {message && <p className={`mt-4 text-sm ${message.ok ? "text-emerald-400" : "text-red-400"}`}>{message.text}</p>}
+
+      {conflicts.length > 0 && (
+        <div className="mt-4 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-amber-200">
+          <p>{t.conflictsWarning}</p>
+          <ul className="mt-2 space-y-1">
+            {conflicts.map((b) => (
+              <li key={b.id}>• {b.date} {b.start_time} · {b.name} · {b.phone}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {open && (
+        <form onSubmit={save} className="mt-6 grid gap-4 rounded-xl border border-line bg-panel p-4 sm:grid-cols-2">
+          {isOwner && (
+            <label className="block sm:col-span-2">
+              <span className="text-sm text-neutral-400">{t.colBarber}</span>
+              <select value={barberId} onChange={(e) => setBarberId(e.target.value)} className={`mt-1 ${input}`}>
+                {BARBERS.map((b) => <option key={b.id} value={b.id}>{b.name[lang]}</option>)}
+              </select>
+            </label>
+          )}
+          <label className="block">
+            <span className="text-sm text-neutral-400">{t.fromDate}</span>
+            <input type="date" required value={dateFrom}
+              onChange={(e) => { setDateFrom(e.target.value); if (!dateTo || dateTo < e.target.value) setDateTo(e.target.value); }}
+              className={`mt-1 ${input} [color-scheme:dark]`} />
+          </label>
+          <label className="block">
+            <span className="text-sm text-neutral-400">{t.toDate}</span>
+            <input type="date" required min={dateFrom} value={dateTo} onChange={(e) => setDateTo(e.target.value)}
+              className={`mt-1 ${input} [color-scheme:dark]`} />
+          </label>
+          <label className="flex items-center gap-2 sm:col-span-2">
+            <input type="checkbox" checked={wholeDay} onChange={(e) => setWholeDay(e.target.checked)} className="h-4 w-4 accent-[#c9a45c]" />
+            <span>{t.wholeDay}</span>
+          </label>
+          {!wholeDay && (
+            <>
+              <label className="block">
+                <span className="text-sm text-neutral-400">{t.fromTime}</span>
+                <select value={timeFrom} onChange={(e) => setTimeFrom(e.target.value)} className={`mt-1 ${input}`}>
+                  {SLOT_TIMES.slice(0, -1).map((x) => <option key={x}>{x}</option>)}
+                </select>
+              </label>
+              <label className="block">
+                <span className="text-sm text-neutral-400">{t.toTime}</span>
+                <select value={timeTo} onChange={(e) => setTimeTo(e.target.value)} className={`mt-1 ${input}`}>
+                  {SLOT_TIMES.slice(1).filter((x) => x > timeFrom).map((x) => <option key={x}>{x}</option>)}
+                </select>
+              </label>
+            </>
+          )}
+          <label className="block sm:col-span-2">
+            <span className="text-sm text-neutral-400">{t.note}</span>
+            <input value={note} maxLength={100} placeholder={t.notePlaceholder} onChange={(e) => setNote(e.target.value)} className={`mt-1 ${input}`} />
+          </label>
+          <div className="flex gap-3 sm:col-span-2">
+            <button className="rounded-full bg-gold px-6 py-2.5 font-medium text-ink hover:bg-gold-soft">{t.save}</button>
+            <button type="button" onClick={() => setOpen(false)} className="px-3 text-sm text-neutral-400 hover:text-gold">✕</button>
+          </div>
+        </form>
+      )}
+
+      <div className="mt-6 space-y-2">
+        {periods.length === 0 && !open && <p className="text-sm text-neutral-500">{t.noTimeOff}</p>}
+        {periods.map((p) => (
+          <div key={p.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-panel px-4 py-3 text-sm">
+            <div>
+              {isOwner && <span className="mr-2 font-medium text-gold">{getBarber(p.barber_id)?.name[lang]}</span>}
+              <span>{when(p)}</span>
+              {p.note && <span className="ml-2 text-neutral-500">· {p.note}</span>}
+            </div>
+            <button onClick={() => remove(p.id)} className="text-red-400 hover:text-red-300">{t.remove}</button>
           </div>
         ))}
       </div>

@@ -57,3 +57,41 @@ export function freeStartTimes(date: string, duration: number, taken: Set<string
   }
   return result;
 }
+
+// ---------- Time off ----------
+
+/** A period a barber doesn't work. Null times mean "the whole day". */
+export type TimeOff = {
+  date_from: string;
+  date_to: string;
+  time_from: string | null;
+  time_to: string | null;
+};
+
+/** Is this a valid slot boundary within opening hours, e.g. "14:30"? */
+export function isSlotTime(t: string) {
+  if (!/^\d{2}:\d{2}$/.test(t)) return false;
+  const m = toMinutes(t);
+  return m % SLOT_MINUTES === 0 && m >= SHOP.openHour * 60 && m <= SHOP.closeHour * 60;
+}
+
+/** The 30-minute blocks on `date` that are closed by any of the time-off periods. */
+export function timeOffBlocks(periods: TimeOff[], date: string): string[] {
+  const out: string[] = [];
+  for (const p of periods) {
+    if (date < p.date_from || date > p.date_to) continue;
+    const from = p.time_from ? toMinutes(p.time_from) : SHOP.openHour * 60;
+    const to = p.time_to ? toMinutes(p.time_to) : SHOP.closeHour * 60;
+    for (let m = from; m < to; m += SLOT_MINUTES) out.push(toTime(m));
+  }
+  return out;
+}
+
+/** Does a booking (date, start, duration) overlap a time-off period? */
+export function overlapsTimeOff(
+  booking: { date: string; start_time: string; duration: number },
+  period: TimeOff,
+) {
+  const closed = new Set(timeOffBlocks([period], booking.date));
+  return blocksFor(booking.start_time, booking.duration).some((b) => closed.has(b));
+}

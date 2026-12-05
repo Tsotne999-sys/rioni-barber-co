@@ -15,6 +15,7 @@ Customers pick a service, a barber and a free time slot; staff manage bookings i
 - Live availability: only free start times are shown, respecting service length, opening hours, closed days and the current time (Asia/Tbilisi)
 - **No double booking.** Each booking reserves its 30-minute blocks in a `booked_slots` table with `UNIQUE(barber_id, date, time)`, inside a transaction, so two simultaneous requests cannot both win
 - Server-side validation of every request (the client is never trusted)
+- Time off: barbers (or the owner) block whole days or hours; those times disappear for clients, and existing bookings in that period are flagged
 - Staff login (`/ka/admin`) with roles:
   - **Owner** sees every booking and sets each barber's password
   - **Barbers** log in with their own name and see and cancel only their own bookings
@@ -40,7 +41,7 @@ npm test          # unit tests (Vitest)
 npm run lint
 npm run typecheck
 ```
-Tests cover the slot logic (overlaps, closing time, Sundays, past times, Tbilisi time zone),
+Tests cover the slot logic (overlaps, closing time, Sundays, past times, Tbilisi time zone, time off),
 password hashing, and shop data consistency. GitHub Actions runs lint, type check, tests and a
 production build on every push.
 
@@ -54,6 +55,8 @@ production build on every push.
 | GET | `/api/auth/me` | Who is logged in |
 | GET | `/api/admin/bookings` | Upcoming bookings (owner: all, barber: own) |
 | DELETE | `/api/admin/bookings/:id` | Cancel a booking (owner: any, barber: own) |
+| GET/POST | `/api/admin/time-off` | List / add time off (barber: own only); returns clashing bookings |
+| DELETE | `/api/admin/time-off/:id` | Remove time off |
 | GET/POST | `/api/admin/staff` | Owner only: list barbers / set a barber's password |
 
 ## Project structure
