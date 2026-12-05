@@ -38,7 +38,7 @@ export async function hashPassword(password: string): Promise<string> {
   return `scrypt$${salt.toString("hex")}$${key.toString("hex")}`;
 }
 
-async function verifyPassword(password: string, stored: string): Promise<boolean> {
+export async function verifyPassword(password: string, stored: string): Promise<boolean> {
   const [alg, saltHex, keyHex] = stored.split("$");
   if (alg !== "scrypt" || !saltHex || !keyHex) return false;
   const key = await scrypt(password, Buffer.from(saltHex, "hex"), 64);

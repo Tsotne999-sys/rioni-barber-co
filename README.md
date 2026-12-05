@@ -1,5 +1,9 @@
 # Rioni Barber Co. — Barbershop website with online booking
 
+[![CI](https://github.com/Tsotne999-sys/rioni-barber-co/actions/workflows/ci.yml/badge.svg)](https://github.com/Tsotne999-sys/rioni-barber-co/actions/workflows/ci.yml)
+
+**Live:** https://rioni-barber-co.vercel.app
+
 A full-stack barbershop website for a (fictional) shop in Kutaisi, Georgia.
 Customers pick a service, a barber and a free time slot; staff manage bookings in an admin panel.
 
@@ -30,6 +34,16 @@ Or, if the project is linked to Vercel: `vercel env pull .env.local`.
 
 Open http://localhost:3000. Admin: http://localhost:3000/ka/admin.
 
+## Tests
+```bash
+npm test          # unit tests (Vitest)
+npm run lint
+npm run typecheck
+```
+Tests cover the slot logic (overlaps, closing time, Sundays, past times, Tbilisi time zone),
+password hashing, and shop data consistency. GitHub Actions runs lint, type check, tests and a
+production build on every push.
+
 ## API
 | Method | Route | Description |
 |---|---|---|
@@ -47,7 +61,7 @@ Open http://localhost:3000. Admin: http://localhost:3000/ka/admin.
 src/lib/data.ts     shop info, services, barbers (in both languages)
 src/lib/i18n.ts     UI text dictionary (ka / en)
 src/proxy.ts        redirects / to /ka
-src/lib/slots.ts    time-slot logic (pure functions)
+src/lib/slots.ts    time-slot logic (pure functions, tested in slots.test.ts)
 src/lib/db.ts       Postgres schema and queries
 src/lib/auth.ts     password hashing, sessions, roles
 src/app/api/...     route handlers
